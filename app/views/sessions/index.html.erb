@@ -1,0 +1,103 @@
+<div class="header">
+  <h1>SpokenLab Sessions</h1>
+  <%= link_to "New Session", new_session_path, class: "btn-primary" %>
+</div>
+
+<div class="sessions-list">
+  <% if @sessions.any? %>
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Language</th>
+          <th>Duration</th>
+          <th>State</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @sessions.each do |session| %>
+          <tr>
+            <td><%= session.title %></td>
+            <td><%= session.language.upcase %></td>
+            <td>
+              <% if session.duration_ms %>
+                <%= pluralize((session.duration_ms / 1000).round, 'second') %>
+              <% else %>
+                -
+              <% end %>
+            </td>
+            <td>
+              <span class="status-<%= session.processing_state %>">
+                <%= session.processing_state.humanize %>
+              </span>
+            </td>
+            <td><%= time_ago_in_words(session.created_at) %> ago</td>
+            <td>
+              <%= link_to "View", session %>
+              <%= link_to "Delete", session, method: :delete, 
+                          confirm: "Are you sure?", class: "delete-link" %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <div class="empty-state">
+      <h3>No sessions yet</h3>
+      <p>Create your first session to start analyzing speech patterns.</p>
+      <%= link_to "Create First Session", new_session_path, class: "btn-primary" %>
+    </div>
+  <% end %>
+</div>
+
+<style>
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+  }
+  
+  .btn-primary {
+    background: #007bff;
+    color: white;
+    padding: 0.5rem 1rem;
+    text-decoration: none;
+    border-radius: 4px;
+  }
+  
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  
+  th, td {
+    text-align: left;
+    padding: 0.75rem;
+    border-bottom: 1px solid #ddd;
+  }
+  
+  th {
+    background: #f8f9fa;
+    font-weight: 600;
+  }
+  
+  .status-queued { color: #6c757d; }
+  .status-processing { color: #fd7e14; }
+  .status-done { color: #28a745; }
+  .status-failed { color: #dc3545; }
+  
+  .delete-link {
+    color: #dc3545;
+    text-decoration: none;
+    margin-left: 1rem;
+  }
+  
+  .empty-state {
+    text-align: center;
+    padding: 3rem;
+    color: #6c757d;
+  }
+</style>

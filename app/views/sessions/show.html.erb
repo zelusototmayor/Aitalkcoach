@@ -1,0 +1,304 @@
+<div class="session-details">
+  <div class="header">
+    <h1><%= @session.title %></h1>
+    <div class="actions">
+      <%= link_to "All Sessions", sessions_path, class: "btn-secondary" %>
+      <%= link_to "Delete", @session, method: :delete, 
+                  confirm: "Are you sure?", class: "btn-danger" %>
+    </div>
+  </div>
+
+  <% if @session.processing_state == "queued" || @session.processing_state == "processing" %>
+    <div class="processing-banner">
+      <h3>
+        <% if @session.processing_state == "queued" %>
+          ⏱️ Session Queued for Processing
+        <% else %>
+          🔄 Processing in Progress...
+        <% end %>
+      </h3>
+      <p>Your session is being analyzed. This page will automatically refresh every 5 seconds.</p>
+    </div>
+    
+    <script>
+      setTimeout(() => location.reload(), 5000);
+    </script>
+  <% elsif @session.processing_state == "failed" %>
+    <div class="error-banner">
+      <h3>❌ Processing Failed</h3>
+      <p>There was an error processing your session:</p>
+      <pre><%= @session.error_text %></pre>
+    </div>
+  <% elsif @session.processing_state == "done" %>
+    <div class="analysis-complete">
+      <div class="media-section" data-controller="player" data-player-session-id="<%= @session.id %>">
+        <h3>Media Playback</h3>
+        <% if @session.media_kind == "video" %>
+          <%= video_tag rails_blob_path(@session.original_media), 
+                        controls: true, 
+                        class: "media-player",
+                        "data-player-target": "mediaElement" %>
+        <% else %>
+          <%= audio_tag rails_blob_path(@session.original_media), 
+                        controls: true, 
+                        class: "media-player",
+                        "data-player-target": "mediaElement" %>
+        <% end %>
+        
+        <div class="timeline" data-player-target="timeline"></div>
+      </div>
+
+      <div class="content-grid">
+        <div class="main-content">
+          <div class="transcript-section" data-controller="transcript" data-transcript-session-id="<%= @session.id %>">
+            <h3>Transcript</h3>
+            <div class="transcript" data-transcript-target="content">
+              Loading transcript...
+            </div>
+          </div>
+        </div>
+
+        <div class="sidebar">
+          <div class="metrics-card">
+            <h3>Speech Metrics</h3>
+            <% analysis = @session.analysis_data %>
+            <% if analysis['metrics'] %>
+              <div class="metric">
+                <label>Words:</label>
+                <span><%= analysis['metrics']['words_count'] %></span>
+              </div>
+              <div class="metric">
+                <label>Words per minute:</label>
+                <span><%= analysis['metrics']['wpm'] %></span>
+              </div>
+              <div class="metric">
+                <label>Filler rate:</label>
+                <span><%= (analysis['metrics']['filler_rate'] * 100).round(1) %>%</span>
+              </div>
+              <div class="metric">
+                <label>Pause ratio:</label>
+                <span><%= (analysis['metrics']['pause_ratio'] * 100).round(1) %>%</span>
+              </div>
+              <div class="metric">
+                <label>Avg pause:</label>
+                <span><%= analysis['metrics']['avg_pause_ms'] %>ms</span>
+              </div>
+            <% end %>
+          </div>
+
+          <div class="fillers-card">
+            <h3>Filler Words (<%= analysis['fillers']&.length || 0 %>)</h3>
+            <div class="fillers-list">
+              <% if analysis['fillers']&.any? %>
+                <% analysis['fillers'].group_by { |f| f['term'] }.each do |term, occurrences| %>
+                  <div class="filler-group">
+                    <h4><%= term %> (<%= occurrences.length %>)</h4>
+                    <% occurrences.each do |filler| %>
+                      <button class="filler-timestamp" 
+                              data-action="click->player#seekTo" 
+                              data-player-time-param="<%= filler['start_ms'] / 1000.0 %>">
+                        <%= Time.at(filler['start_ms'] / 1000.0).utc.strftime('%M:%S') %>
+                      </button>
+                    <% end %>
+                  </div>
+                <% end %>
+              <% else %>
+                <p>No filler words detected</p>
+              <% end %>
+            </div>
+          </div>
+
+          <div class="download-section">
+            <h3>Downloads</h3>
+            <% if @session.extracted_audio.attached? %>
+              <%= link_to "Download WAV", rails_blob_path(@session.extracted_audio), 
+                          class: "download-link", download: "extracted_#{@session.id}.wav" %>
+            <% end %>
+            <%= link_to "Export Analysis JSON", export_api_session_path(@session), 
+                        class: "download-link" %>
+          </div>
+        </div>
+      </div>
+    </div>
+  <% end %>
+</div>
+
+<style>
+  .session-details {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem;
+  }
+  
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    border-bottom: 1px solid #ddd;
+    padding-bottom: 1rem;
+  }
+  
+  .actions {
+    display: flex;
+    gap: 1rem;
+  }
+  
+  .btn-secondary {
+    background: #6c757d;
+    color: white;
+    padding: 0.5rem 1rem;
+    text-decoration: none;
+    border-radius: 4px;
+  }
+  
+  .btn-danger {
+    background: #dc3545;
+    color: white;
+    padding: 0.5rem 1rem;
+    text-decoration: none;
+    border-radius: 4px;
+  }
+  
+  .processing-banner, .error-banner {
+    background: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    padding: 2rem;
+    text-align: center;
+    margin-bottom: 2rem;
+  }
+  
+  .error-banner {
+    background: #f8d7da;
+    border-color: #f5c6cb;
+  }
+  
+  .error-banner pre {
+    background: white;
+    padding: 1rem;
+    border-radius: 4px;
+    text-align: left;
+    white-space: pre-wrap;
+    overflow-x: auto;
+  }
+  
+  .media-section {
+    margin-bottom: 2rem;
+  }
+  
+  .media-player {
+    width: 100%;
+    max-width: 800px;
+  }
+  
+  .timeline {
+    height: 20px;
+    background: #f0f0f0;
+    margin-top: 0.5rem;
+    position: relative;
+    cursor: pointer;
+  }
+  
+  .content-grid {
+    display: grid;
+    grid-template-columns: 1fr 300px;
+    gap: 2rem;
+  }
+  
+  .transcript-section {
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 1.5rem;
+  }
+  
+  .transcript {
+    line-height: 1.6;
+    font-size: 16px;
+  }
+  
+  .transcript mark {
+    background-color: #ffeb3b;
+    padding: 2px 4px;
+    border-radius: 3px;
+  }
+  
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  
+  .metrics-card, .fillers-card, .download-section {
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 1.5rem;
+  }
+  
+  .metrics-card h3, .fillers-card h3, .download-section h3 {
+    margin: 0 0 1rem 0;
+    color: #333;
+  }
+  
+  .metric {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+  }
+  
+  .metric label {
+    font-weight: 600;
+    color: #666;
+  }
+  
+  .filler-group {
+    margin-bottom: 1rem;
+  }
+  
+  .filler-group h4 {
+    margin: 0 0 0.5rem 0;
+    color: #007bff;
+    font-size: 0.9rem;
+  }
+  
+  .filler-timestamp {
+    display: inline-block;
+    background: #e9ecef;
+    border: none;
+    padding: 0.25rem 0.5rem;
+    margin: 0.125rem;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.8rem;
+  }
+  
+  .filler-timestamp:hover {
+    background: #007bff;
+    color: white;
+  }
+  
+  .download-link {
+    display: block;
+    background: #28a745;
+    color: white;
+    padding: 0.5rem 1rem;
+    text-decoration: none;
+    border-radius: 4px;
+    margin-bottom: 0.5rem;
+    text-align: center;
+  }
+  
+  @media (max-width: 768px) {
+    .content-grid {
+      grid-template-columns: 1fr;
+    }
+    
+    .header {
+      flex-direction: column;
+      gap: 1rem;
+      align-items: stretch;
+    }
+  }
+</style>
