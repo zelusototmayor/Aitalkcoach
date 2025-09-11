@@ -21,6 +21,7 @@ class Sessions::ProcessorJob < ApplicationJob
     extract_audio
     transcribe_with_deepgram
     detect_fillers
+    detect_clarity_issues
     calculate_metrics
     
     @session.update!(processing_state: "done")
@@ -173,6 +174,15 @@ class Sessions::ProcessorJob < ApplicationJob
     normalized.gsub(/(.)\1{2,}/) { |match| match[0] }
   end
 
+  def detect_clarity_issues
+    Rails.logger.info "Detecting clarity issues for session #{@session.id}"
+    
+    clarity_detector = ::Analysis::ClarityDetector.new(@session.language)
+    @clarity_analysis = clarity_detector.analyze(@words || [])
+    
+    Rails.logger.info "Found #{@clarity_analysis[:counts][:total_issues]} clarity issues in session #{@session.id}"
+  end
+
   def calculate_metrics
     Rails.logger.info "Calculating metrics for session #{@session.id}"
     
@@ -192,6 +202,7 @@ class Sessions::ProcessorJob < ApplicationJob
       language: @session.language,
       words: @words,
       fillers: @fillers,
+      clarity: @clarity_analysis || {},
       metrics: {
         words_count: words_count,
         wpm: wpm,
