@@ -1,0 +1,158 @@
+<div class="session-details">
+  <div class="header">
+    <h1><%= @session.title %></h1>
+    <div class="actions">
+      <%= link_to "All Sessions", sessions_path, class: "btn-secondary" %>
+      <%= link_to "Delete", @session, method: :delete, 
+                  confirm: "Are you sure?", class: "btn-danger" %>
+    </div>
+  </div>
+
+  <% if @session.processing_state == "queued" || @session.processing_state == "processing" %>
+    <div class="processing-banner">
+      <h3>
+        <% if @session.processing_state == "queued" %>
+          ⏱️ Session Queued for Processing
+        <% else %>
+          🔄 Processing in Progress...
+        <% end %>
+      </h3>
+      <p>Your session is being analyzed. This page will automatically refresh every 5 seconds.</p>
+    </div>
+    
+    <script>
+      setTimeout(() => location.reload(), 5000);
+    </script>
+  <% elsif @session.processing_state == "failed" %>
+    <div class="error-banner">
+      <h3>❌ Processing Failed</h3>
+      <p>There was an error processing your session:</p>
+      <pre><%= @session.error_text %></pre>
+    </div>
+  <% elsif @session.processing_state == "done" %>
+    <div class="analysis-complete">
+      <div class="media-section">
+        <h3>Media Playback</h3>
+        <% if @session.media_kind == "video" %>
+          <%= video_tag rails_blob_path(@session.original_media), 
+                        controls: true, 
+                        class: "media-player" %>
+        <% else %>
+          <%= audio_tag rails_blob_path(@session.original_media), 
+                        controls: true, 
+                        class: "media-player" %>
+        <% end %>
+      </div>
+
+      <div class="content-grid">
+        <div class="main-content">
+          <div class="transcript-section">
+            <h3>Analysis Results</h3>
+            <% analysis = @session.analysis_data %>
+            <% if analysis['metrics'] %>
+              <div class="metrics">
+                <p><strong>Words:</strong> <%= analysis['metrics']['words_count'] %></p>
+                <p><strong>Words per minute:</strong> <%= analysis['metrics']['wpm'] %></p>
+                <p><strong>Filler rate:</strong> <%= (analysis['metrics']['filler_rate'] * 100).round(1) %>%</p>
+                <p><strong>Filler count:</strong> <%= analysis['metrics']['filler_count'] %></p>
+              </div>
+            <% end %>
+          </div>
+        </div>
+
+        <div class="sidebar">
+          <div class="download-section">
+            <h3>Downloads</h3>
+            <% if @session.extracted_audio.attached? %>
+              <%= link_to "Download WAV", rails_blob_path(@session.extracted_audio), 
+                          class: "download-link", download: "extracted_#{@session.id}.wav" %>
+            <% end %>
+            <%= link_to "Export Analysis JSON", export_api_session_path(@session), 
+                        class: "download-link" %>
+          </div>
+        </div>
+      </div>
+    </div>
+  <% end %>
+</div>
+
+<style>
+  .session-details {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem;
+  }
+  
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    border-bottom: 1px solid #ddd;
+    padding-bottom: 1rem;
+  }
+  
+  .actions {
+    display: flex;
+    gap: 1rem;
+  }
+  
+  .btn-secondary {
+    background: #6c757d;
+    color: white;
+    padding: 0.5rem 1rem;
+    text-decoration: none;
+    border-radius: 4px;
+  }
+  
+  .btn-danger {
+    background: #dc3545;
+    color: white;
+    padding: 0.5rem 1rem;
+    text-decoration: none;
+    border-radius: 4px;
+  }
+  
+  .processing-banner, .error-banner {
+    background: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    padding: 2rem;
+    text-align: center;
+    margin-bottom: 2rem;
+  }
+  
+  .error-banner {
+    background: #f8d7da;
+    border-color: #f5c6cb;
+  }
+  
+  .media-player {
+    width: 100%;
+    max-width: 800px;
+  }
+  
+  .content-grid {
+    display: grid;
+    grid-template-columns: 1fr 300px;
+    gap: 2rem;
+  }
+  
+  .transcript-section, .download-section {
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 1.5rem;
+  }
+  
+  .download-link {
+    display: block;
+    background: #28a745;
+    color: white;
+    padding: 0.5rem 1rem;
+    text-decoration: none;
+    border-radius: 4px;
+    margin-bottom: 0.5rem;
+    text-align: center;
+  }
+</style>

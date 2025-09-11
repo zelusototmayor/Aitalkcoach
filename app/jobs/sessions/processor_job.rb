@@ -3,11 +3,11 @@ class Sessions::ProcessorJob < ApplicationJob
 
   FILLERS = {
     "en" => {
-      singles: %w[uh um hmm ah huh hm like actually basically literally kinda sorta you-know],
+      singles: %w[uh um hmm hm ah huh eh erm umm uhh ahh hmm hmmm humm hummm like actually basically literally kinda sorta you-know],
       phrases: ["you know", "i mean", "kind of", "so yeah"]
     },
     "pt" => {
-      singles: %w[é eeh hã pá bem pois tipo pronto assim então ok],
+      singles: %w[é eeh hã pá bem pois tipo pronto assim então ok ahn hmm hmmm],
       phrases: ["ok pronto", "tá bem", "está bem", "tipo assim"]
     }
   }.freeze
@@ -50,7 +50,6 @@ class Sessions::ProcessorJob < ApplicationJob
       temp_input.close
 
       movie = FFMPEG::Movie.new(temp_input.path)
-      @session.update!(duration_ms: (movie.duration * 1000).to_i)
 
       movie.transcode(temp_output.path,
         audio_codec: 'pcm_s16le',
@@ -58,6 +57,11 @@ class Sessions::ProcessorJob < ApplicationJob
         audio_sample_rate: 16000,
         custom: %w(-y)
       )
+
+      # Calculate duration from the transcoded WAV file for accuracy
+      wav_movie = FFMPEG::Movie.new(temp_output.path)
+      duration_ms = (wav_movie.duration * 1000).to_i
+      @session.update!(duration_ms: duration_ms)
 
       @session.extracted_audio.attach(
         io: File.open(temp_output.path),

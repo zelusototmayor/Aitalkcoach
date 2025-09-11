@@ -7,8 +7,12 @@
 # Ignore bundler config.
 /.bundle
 
-# Ignore all environment files.
-/.env*
+# Ignore all environment files except example files.
+/.env
+/.env.local
+/.env.development
+/.env.test
+/.env.production
 
 # Ignore all logfiles and tempfiles.
 /log/*

@@ -21,9 +21,30 @@ export default class extends Controller {
   }
 
   async startVideo() {
+    // Try to get built-in camera first (avoid Continuity Camera on Mac)
+    let videoConstraints = { width: 1280, height: 720 }
+    
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices()
+      const videoDevices = devices.filter(device => device.kind === 'videoinput')
+      
+      // Prefer built-in camera over external/continuity cameras
+      const builtInCamera = videoDevices.find(device => 
+        device.label.toLowerCase().includes('facetime') ||
+        device.label.toLowerCase().includes('built-in') ||
+        device.label.toLowerCase().includes('internal')
+      )
+      
+      if (builtInCamera) {
+        videoConstraints.deviceId = { exact: builtInCamera.deviceId }
+      }
+    } catch (error) {
+      console.warn('Could not enumerate devices, using default camera:', error)
+    }
+    
     await this.startRecording({ 
       audio: true, 
-      video: { width: 1280, height: 720 } 
+      video: videoConstraints
     }, 'video/webm', 'video')
   }
 
